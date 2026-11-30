@@ -1,113 +1,77 @@
+const mongoose = require('mongoose');
 const Expense = require('../models/Expense');
+const { validateExpenseInput, summarizeExpenses } = require('../utils/expenseUtils');
 
-// ADD an expense or income
+function sendError(res, error) {
+  if (error.name === 'ValidationError' || error.name === 'CastError') {
+    return res.status(400).json({ message: 'Please check the transaction details and try again.' });
+  }
+  console.error('Expense request failed:', error.message);
+  return res.status(500).json({ message: 'Unable to complete the request right now.' });
+}
+
 const addExpense = async (req, res) => {
+  const { values, errors } = validateExpenseInput(req.body);
+  if (errors.length) return res.status(400).json({ message: errors[0], errors });
+
   try {
-    const { title, amount, type, category, date, note } = req.body;
-
-    const expense = await Expense.create({
-      user: req.user._id, // comes from auth middleware
-      title,
-      amount,
-      type,
-      category,
-      date,
-      note
-    });
-
-    res.status(201).json(expense);
+    const expense = await Expense.create({ ...values, user: req.user._id });
+    return res.status(201).json(expense);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return sendError(res, error);
   }
 };
 
-// GET all expenses for logged-in user
 const getExpenses = async (req, res) => {
   try {
-    const expenses = await Expense.find({ user: req.user._id }).sort({ date: -1 });
-    res.json(expenses);
+    const expenses = await Expense.find({ user: req.user._id }).sort({ date: -1, createdAt: -1 }).lean();
+    return res.json(expenses);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return sendError(res, error);
   }
 };
 
-// DELETE an expense
 const deleteExpense = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid transaction id.' });
+  }
+
   try {
-    const expense = await Expense.findById(req.params.id);
-
-    if (!expense) {
-      return res.status(404).json({ message: 'Expense not found' });
-    }
-
-    // Make sure the expense belongs to the logged-in user
-    if (expense.user.toString() !== req.user._id.toString()) {
-      return res.status(401).json({ message: 'Not authorized' });
-    }
-
-    await expense.deleteOne();
-    res.json({ message: 'Expense deleted' });
+    const deleted = await Expense.findOneAndDelete({ _id: req.params.id, user: req.user._id });
+    if (!deleted) return res.status(404).json({ message: 'Transaction not found.' });
+    return res.json({ message: 'Transaction deleted.' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return sendError(res, error);
   }
 };
 
-// GET summary — total income, total expense, balance
 const getSummary = async (req, res) => {
   try {
-    const expenses = await Expense.find({ user: req.user._id });
-
-    const totalIncome = expenses
-      .filter(e => e.type === 'income')
-      .reduce((sum, e) => sum + e.amount, 0);
-
-    const totalExpense = expenses
-      .filter(e => e.type === 'expense')
-      .reduce((sum, e) => sum + e.amount, 0);
-
-    const balance = totalIncome - totalExpense;
-
-    // Group expenses by category
-    const byCategory = expenses.reduce((acc, e) => {
-      if (e.type === 'expense') {
-        acc[e.category] = (acc[e.category] || 0) + e.amount;
-      }
-      return acc;
-    }, {});
-
-    res.json({
-      totalIncome,
-      totalExpense,
-      balance,
-      byCategory
-    });
+    const expenses = await Expense.find({ user: req.user._id }).select('amount type category').lean();
+    return res.json(summarizeExpenses(expenses));
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return sendError(res, error);
   }
 };
 
-// UPDATE an expense
 const updateExpense = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid transaction id.' });
+  }
+
+  const { values, errors } = validateExpenseInput(req.body, { partial: true });
+  if (errors.length) return res.status(400).json({ message: errors[0], errors });
+
   try {
-    const expense = await Expense.findById(req.params.id);
-
-    if (!expense) {
-      return res.status(404).json({ message: 'Expense not found' });
-    }
-
-    if (expense.user.toString() !== req.user._id.toString()) {
-      return res.status(401).json({ message: 'Not authorized' });
-    }
-
-    const updated = await Expense.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true } // returns the updated document
+    const updated = await Expense.findOneAndUpdate(
+      { _id: req.params.id, user: req.user._id },
+      { $set: values },
+      { new: true, runValidators: true }
     );
-
-    res.json(updated);
+    if (!updated) return res.status(404).json({ message: 'Transaction not found.' });
+    return res.json(updated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return sendError(res, error);
   }
 };
 
