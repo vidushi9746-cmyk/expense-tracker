@@ -23,7 +23,7 @@
     button:hover { background:var(--brand-dark); }
     button:active { transform:translateY(1px); }
     button:disabled { opacity:.65; cursor:wait; }
-    .switch { width:100%; margin-top:16px; background:transparent; color:var(--brand); }
+    .switch { display:block; width:100%; margin-top:16px; padding:11px 16px; border-radius:12px; background:transparent; color:var(--brand); text-align:center; text-decoration:none; }
     .switch:hover { background:var(--soft); }
     .message { min-height:24px; margin:15px 0 0; color:var(--muted); font-size:14px; }
     .message.error { color:var(--error); }
@@ -32,6 +32,7 @@
     [hidden] { display:none !important; }
     @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition:none !important; } }
   </style>
+  <script src="config.js"></script>
 </head>
 <body>
   <main class="card">
@@ -52,6 +53,7 @@
         <button id="loginButton" type="submit">Sign in</button>
       </form>
       <p id="loginMessage" class="message" role="status" aria-live="polite"></p>
+      <a class="switch" href="reset-password.html">Forgot your password?</a>
       <button class="switch" type="button" id="showRegister">New here? Create an account</button>
       <button class="switch" type="button" id="useLocalLogin">Continue on this device only</button>
       <p class="hint">Device-only mode saves records in this browser. It does not use an account or sync, and clearing browser data may erase them.</p>
@@ -80,9 +82,9 @@
     </section>
   </main>
   <script>
-    const API_BASE = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    const API_BASE = window.EXPENSE_API_URL || (['localhost', '127.0.0.1'].includes(window.location.hostname)
       ? 'http://localhost:5000/api'
-      : 'https://expense-tracker-production-e694.up.railway.app/api';
+      : 'https://expense-tracker-production-e694.up.railway.app/api');
 
     if (localStorage.getItem('token')) window.location.replace('dashboard.html');
 

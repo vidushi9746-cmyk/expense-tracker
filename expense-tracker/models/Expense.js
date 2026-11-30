@@ -40,9 +40,21 @@ const expenseSchema = new mongoose.Schema({
     trim: true,
     maxlength: 500,
     default: ''
+  },
+  recurringRule: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RecurringRule'
+  },
+  recurringOccurrence: {
+    type: Date
   }
 }, {
   timestamps: true
 });
+
+expenseSchema.index(
+  { user: 1, recurringRule: 1, recurringOccurrence: 1 },
+  { unique: true, partialFilterExpression: { recurringRule: { $exists: true } } }
+);
 
 module.exports = mongoose.model('Expense', expenseSchema);

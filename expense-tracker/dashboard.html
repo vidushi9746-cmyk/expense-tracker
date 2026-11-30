@@ -72,6 +72,7 @@
     @media (max-width:520px) { .shell { padding-top:18px; } .topbar { margin-bottom:25px; } .heading { align-items:start; } .form-grid { grid-template-columns:1fr; } .form-grid .wide { grid-column:auto; } .list-heading { align-items:start; flex-direction:column; } .filters { width:100%; } .filters select { width:120px; } .filters input { min-width:0; } }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; } }
   </style>
+  <script src="config.js"></script>
 </head>
 <body>
   <main class="shell">
@@ -105,6 +106,9 @@
           <div class="field wide"><label for="note">Note <span style="font-weight:400;color:var(--muted)">(optional)</span></label><input id="note" name="note" type="text" maxlength="500" placeholder="Add a short note"></div>
         </div>
         <div class="form-actions">
+          <label class="repeat-control" for="repeatSelect">Repeat
+            <select id="repeatSelect" name="repeat"><option value="none">Does not repeat</option><option value="monthly">Monthly</option></select>
+          </label>
           <button id="saveButton" class="button" type="submit">Add transaction</button>
           <button id="cancelEditButton" class="button secondary" type="button" hidden>Cancel edit</button>
         </div>
@@ -131,9 +135,9 @@
     <footer id="storageNotice" class="footer">Your records are linked to your account. Sign out when you’re finished.</footer>
   </main>
   <script>
-    const API_BASE = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    const API_BASE = window.EXPENSE_API_URL || (['localhost', '127.0.0.1'].includes(window.location.hostname)
       ? 'http://localhost:5000/api'
-      : 'https://expense-tracker-production-e694.up.railway.app/api';
+      : 'https://expense-tracker-production-e694.up.railway.app/api');
     const token = localStorage.getItem('token');
     const localMode = localStorage.getItem('pennywise.mode') === 'local';
     if (!token && !localMode) window.location.replace('index.html');
@@ -399,7 +403,8 @@
       setMessage(formMessage, editingId ? 'Saving changes…' : 'Adding transaction…');
       try {
         const method = editingId ? 'PUT' : 'POST';
-        const path = editingId ? `/expenses/${encodeURIComponent(editingId)}` : '/expenses';
+        const repeat = document.getElementById('repeatSelect')?.value;
+        const path = editingId ? `/expenses/${encodeURIComponent(editingId)}` : (repeat === 'monthly' ? '/recurring' : '/expenses');
         await apiRequest(path, { method, body: JSON.stringify(data) });
         resetForm();
         setMessage(formMessage, 'Transaction saved.', 'success');
@@ -418,7 +423,8 @@
     document.getElementById('searchInput').addEventListener('input', renderTransactions);
     document.getElementById('typeFilter').addEventListener('change', renderTransactions);
     resetForm();
-    loadTransactions();
+    // dashboard-enhancements.js loads due recurring records before fetching transactions.
   </script>
+  <script src="dashboard-enhancements.js"></script>
 </body>
 </html>

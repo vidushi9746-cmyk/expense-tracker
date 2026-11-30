@@ -12,8 +12,9 @@ async function protect(req, res, next) {
 
   try {
     const decoded = jwt.verify(match[1], process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('_id name email');
+    const user = await User.findById(decoded.id).select('_id name email authVersion');
     if (!user) return res.status(401).json({ message: 'Your session is no longer valid. Please sign in again.' });
+    if ((decoded.version || 0) !== (user.authVersion || 0)) return res.status(401).json({ message: 'Your session is no longer valid. Please sign in again.' });
     req.user = user;
     return next();
   } catch (error) {

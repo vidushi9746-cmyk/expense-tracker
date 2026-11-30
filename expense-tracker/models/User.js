@@ -20,6 +20,18 @@ const userSchema = new mongoose.Schema({
     required: true,
     minlength: 8,
     select: false
+  },
+  authVersion: {
+    type: Number,
+    default: 0
+  },
+  passwordResetTokenHash: {
+    type: String,
+    select: false
+  },
+  passwordResetExpiresAt: {
+    type: Date,
+    select: false
   }
 }, {
   timestamps: true
